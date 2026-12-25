@@ -34,11 +34,13 @@ jobs:
           yes | sdkmanager --licenses >/dev/null
           sdkmanager --install "ndk;30.0.16248370"
 
+      - name: Export Android NDK path
+        run: echo "NDK_ROOT_PREFIX=$ANDROID_HOME/ndk" >> "$GITHUB_ENV"
+
       - name: Build OpenSSL 3.5.10 for all Android ABIs
         env:
           SSL_VERSIONS: "3.5.10"
           BUILD_TYPE: both
-          NDK_ROOT_PREFIX: ${{ env.ANDROID_HOME }}/ndk
           OUTPUT_ROOT: ${{ github.workspace }}
           BUILD_DIR: ${{ runner.temp }}/android-openssl-build
         run: ./build_ssl.sh
