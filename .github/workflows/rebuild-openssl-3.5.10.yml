@@ -26,16 +26,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
-
       - name: Install Android NDK r30
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "ndk;30.0.16248370"
-
-      - name: Export Android NDK path
-        run: echo "NDK_ROOT_PREFIX=$ANDROID_HOME/ndk" >> "$GITHUB_ENV"
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "ndk;30.0.16248370"
+          echo "NDK_ROOT_PREFIX=$ANDROID_HOME/ndk" >> "$GITHUB_ENV"
 
       - name: Build OpenSSL 3.5.10 for all Android ABIs
         env:
