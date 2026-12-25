@@ -244,6 +244,7 @@ for build_type in "${build_types[@]}"; do
 
         download_ssl_version $ssl_version $BUILD_DIR
 
+        headers_copied=0
         for arch in "${architectures[@]}"; do
             qt_arch=$(get_qt_arch $arch)
 
@@ -263,13 +264,17 @@ for build_type in "${build_types[@]}"; do
             strip_libs
             copy_build_artefacts ${output_dir}
 
-            # Copy the include dir only once since since it's the same for all abis
-            if [ ! -d "$output_dir/../include" ]; then
+            # Refresh headers from this OpenSSL source release. The repository
+            # already contains an include directory, so checking only for its
+            # existence would leave stale headers after a version upgrade.
+            if [[ "$headers_copied" -eq 0 ]]; then
+                rm -rf "$output_dir/../include"
                 cp -a include "$output_dir/../" || exit 1
 
-                # Clean include folder
-                find "$output_dir/../" -name "*.in" -delete
-                find "$output_dir/../" -name "*.def" -delete
+                # Clean generated template and definition files.
+                find "$output_dir/../include" -name "*.in" -delete
+                find "$output_dir/../include" -name "*.def" -delete
+                headers_copied=1
             fi
 
             popd
