@@ -55,6 +55,16 @@ pairs are predefined in the script to ensure compatibility with specific Qt
 versions. Make sure the NDK paths and versions match your setup before running
 it.
 
+The script currently builds OpenSSL 1.1.1w for legacy Qt compatibility and
+OpenSSL 3.5.10 (LTS) for Qt 6.5 and newer. The 3.5.10 source archive is checked
+against its published SHA-256 digest before it is built. OpenSSL 1.1.1 is
+end-of-life and should only be retained for applications that still require
+the legacy Qt/OpenSSL combination.
+
+**Note:** Updating the build recipe does not update the checked-in prebuilt
+libraries. The `ssl_3` and `no-asm/ssl_3` artifacts must be regenerated with
+`build_ssl.sh` before this version bump is ready for release.
+
 ### Build Prerequisites
 
 The build script was tested against `bash` and `zsh` on Linux and macOS.
