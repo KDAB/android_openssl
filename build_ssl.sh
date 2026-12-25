@@ -20,7 +20,7 @@ if [ -z "$NDK_ROOT_PREFIX" ]; then
     fi
 fi
 
-ssl_versions=("1.1.1w" "3.1.8")
+ssl_versions=("1.1.1w" "3.5.10")
 architectures=("arm64" "arm" "x86_64" "x86")
 build_types=('' 'no-asm')
 
@@ -82,15 +82,30 @@ get_ssl_ndk_version() {
     esac
 }
 
+get_ssl_sha256() {
+    # Verify the pinned OpenSSL 3.5.10 source archive.
+    case $1 in
+    3.5.10)
+        echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+        ;;
+    esac
+}
+
 download_ssl_version() {
     ssl_version=$1
     download_dir=$2
 
     ssl_filename="openssl-$ssl_version.tar.gz"
     echo "Downloading OpenSSL $ssl_filename"
-    if [ ! -f "$ssl_filename" ]; then
+    if [ ! -f "$download_dir/$ssl_filename" ]; then
         curl -sfL -o "$download_dir/$ssl_filename" "https://www.openssl.org/source/$ssl_filename" \
             || (echo "Downloading sources failed!"; exit 1)
+    fi
+
+    expected_sha256="$(get_ssl_sha256 "$ssl_version")"
+    if [ -n "$expected_sha256" ]; then
+        printf '%s  %s\\n' "$expected_sha256" "$download_dir/$ssl_filename" | shasum -a 256 -c - \
+            || (echo "OpenSSL source checksum verification failed!"; exit 1)
     fi
 }
 
