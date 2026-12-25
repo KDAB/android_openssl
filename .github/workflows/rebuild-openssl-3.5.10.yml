@@ -44,10 +44,21 @@ jobs:
           BUILD_DIR: ${{ runner.temp }}/android-openssl-build
         run: ./build_ssl.sh
 
+      - name: Upload generated libraries for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openssl-3.5.10-android-binaries
+          path: |
+            ssl_3/
+            no-asm/ssl_3/
+          if-no-files-found: warn
+          retention-days: 3
+
       - name: Verify generated libraries
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           abis=(arm64-v8a armeabi-v7a x86_64 x86)
           for variant in ssl_3 no-asm/ssl_3; do
             for abi in "${abis[@]}"; do
