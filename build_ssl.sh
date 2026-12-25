@@ -21,8 +21,15 @@ if [ -z "$NDK_ROOT_PREFIX" ]; then
 fi
 
 ssl_versions=("1.1.1w" "3.5.10")
+if [[ -n "${SSL_VERSIONS:-}" ]]; then
+    read -r -a ssl_versions <<< "$SSL_VERSIONS"
+fi
+
 architectures=("arm64" "arm" "x86_64" "x86")
-build_types=('' 'no-asm')
+build_types=("" "no-asm")
+if [[ "${BUILD_NO_ASM:-1}" != "1" ]]; then
+    build_types=("")
+fi
 
 SCRIPT_PARENT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
@@ -74,7 +81,7 @@ get_ssl_ndk_version() {
         echo "21.4.7075529"
         ;;
     3.*)
-        echo "25.2.9519653"
+        echo "30.0.16248370"
         ;;
     *)
         echo $1
