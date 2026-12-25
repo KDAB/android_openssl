@@ -173,7 +173,7 @@ configure_ssl() {
     # versioning behavior in the relevant Perl script.
     if [[ ! -f Configurations/15-android.conf || ! -f util/mkdef.pl ]]; then
         echo "Unexpected OpenSSL source layout in $(pwd)" >&2
-        find . -maxdepth 4 -type f \\( -name "15-android.conf" -o -name "mkdef.pl" \\) -print >&2
+        find . -maxdepth 4 -type f -name "15-android.conf" -print -o -type f -name "mkdef.pl" -print >&2
         exit 1
     fi
 
