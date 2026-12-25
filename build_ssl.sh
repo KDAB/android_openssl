@@ -26,10 +26,15 @@ if [[ -n "${SSL_VERSIONS:-}" ]]; then
 fi
 
 architectures=("arm64" "arm" "x86_64" "x86")
-build_types=("" "no-asm")
-if [[ "${BUILD_NO_ASM:-1}" != "1" ]]; then
-    build_types=("")
-fi
+case "${BUILD_TYPE:-both}" in
+    both) build_types=("" "no-asm") ;;
+    normal) build_types=("") ;;
+    no-asm) build_types=("no-asm") ;;
+    *)
+        echo "Unsupported BUILD_TYPE '${BUILD_TYPE}'. Use normal, no-asm, or both." >&2
+        exit 1
+        ;;
+esac
 
 SCRIPT_PARENT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
