@@ -1,0 +1,105 @@
+name: Rebuild OpenSSL 3.5.10 Android binaries
+
+on:
+  push:
+    branches:
+      - openssl-3.5.10-lts
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out contribution branch
+        uses: actions/checkout@v4
+        with:
+          ref: openssl-3.5.10-lts
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK r30
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "ndk;30.0.16248370"
+
+      - name: Build OpenSSL 3.5.10 for all Android ABIs
+        env:
+          SSL_VERSIONS: "3.5.10"
+          BUILD_TYPE: both
+          NDK_ROOT_PREFIX: ${{ env.ANDROID_HOME }}/ndk
+          OUTPUT_ROOT: ${{ github.workspace }}
+          BUILD_DIR: ${{ runner.temp }}/android-openssl-build
+        run: ./build_ssl.sh
+
+      - name: Verify generated libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          abis=(arm64-v8a armeabi-v7a x86_64 x86)
+          for variant in ssl_3 no-asm/ssl_3; do
+            for abi in "${abis[@]}"; do
+              dir="$variant/$abi"
+              test -s "$dir/libcrypto_3.so"
+              test -s "$dir/libssl_3.so"
+              test -s "$dir/libcrypto.a"
+              test -s "$dir/libssl.a"
+              test -L "$dir/libcrypto.so"
+              test -L "$dir/libssl.so"
+              test -f "$dir/include/openssl/opensslv.h"
+
+              for pair in "libcrypto_3.so:libcrypto_3.so" "libssl_3.so:libssl_3.so"; do
+                file="${pair%%:*}"
+                expected_soname="${pair##*:}"
+                actual_soname="$(readelf -d "$dir/$file" | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')"
+                test "$actual_soname" = "$expected_soname"
+                readelf --version-info "$dir/$file" | grep -q 'OPENSSL_3'
+                if readelf --version-info "$dir/$file" | grep -Eq 'OPENSSL_3_[0-9]'; then
+                  echo "Unexpected variant-prefixed symbol version in $dir/$file" >&2
+                  exit 1
+                fi
+              done
+
+              case "$abi" in
+                arm64-v8a) expected_machine='AArch64' ;;
+                armeabi-v7a) expected_machine='ARM' ;;
+                x86_64) expected_machine='Advanced Micro Devices X86-64' ;;
+                x86) expected_machine='Intel 80386' ;;
+              esac
+              for file in libcrypto_3.so libssl_3.so; do
+                readelf -h "$dir/$file" | grep -F "$expected_machine" >/dev/null
+              done
+
+              if [[ "$abi" == arm64-v8a || "$abi" == x86_64 ]]; then
+                for file in libcrypto_3.so libssl_3.so; do
+                  readelf -l "$dir/$file" | awk '$1 == "LOAD" && $NF != "0x4000" { bad=1 } END { exit bad }'
+                done
+              fi
+            done
+          done
+
+          grep -q 'OPENSSL_VERSION_STR "3.5.10"' ssl_3/include/openssl/opensslv.h
+          grep -q 'OPENSSL_VERSION_STR "3.5.10"' no-asm/ssl_3/include/openssl/opensslv.h
+
+      - name: Commit regenerated OpenSSL 3 binaries
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ssl_3 no-asm/ssl_3
+          if git diff --cached --quiet; then
+            echo "No generated binary changes to commit."
+          else
+            git commit -m "Update Android OpenSSL 3.5.10 binaries"
+            git push origin HEAD:openssl-3.5.10-lts
+          fi
