@@ -104,7 +104,7 @@ download_ssl_version() {
 
     expected_sha256="$(get_ssl_sha256 "$ssl_version")"
     if [ -n "$expected_sha256" ]; then
-        printf '%s  %s\\n' "$expected_sha256" "$download_dir/$ssl_filename" | shasum -a 256 -c - \
+        printf '%s  %s\n' "$expected_sha256" "$download_dir/$ssl_filename" | shasum -a 256 -c - \
             || (echo "OpenSSL source checksum verification failed!"; exit 1)
     fi
 }
