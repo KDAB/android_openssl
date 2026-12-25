@@ -171,7 +171,13 @@ configure_ssl() {
     # behavior. The following code is a workaround that patches OpenSSL
     # source code to set the shlib_variant, and then disables the
     # versioning behavior in the relevant Perl script.
-    patch < "$patch_file"
+    if [[ ! -f Configurations/15-android.conf || ! -f util/mkdef.pl ]]; then
+        echo "Unexpected OpenSSL source layout in $(pwd)" >&2
+        find . -maxdepth 4 -type f \\( -name "15-android.conf" -o -name "mkdef.pl" \\) -print >&2
+        exit 1
+    fi
+
+    patch --batch --forward -p0 < "$patch_file"
 
     echo "Configuring OpenSSL $ssl_version for ABI $arch with NDK $ndk"
     config_params=()
