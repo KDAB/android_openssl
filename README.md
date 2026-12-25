@@ -55,6 +55,22 @@ pairs are predefined in the script to ensure compatibility with specific Qt
 versions. Make sure the NDK paths and versions match your setup before running
 it.
 
+The script currently builds OpenSSL 1.1.1w for legacy Qt compatibility and
+OpenSSL 3.5.10 (LTS) for Qt 6.5 and newer. OpenSSL 3.5.10 is built with Android
+NDK r30 (`30.0.16248370`); the legacy 1.1.1 build retains its older NDK pin.
+The 3.5.10 source archive is checked against its published SHA-256 digest
+before it is built. OpenSSL 1.1.1 is end-of-life and should only be retained
+for applications that still require the legacy Qt/OpenSSL combination.
+
+Set `SSL_VERSIONS` to a space-separated list to select versions, and set
+`BUILD_TYPE` to `normal`, `no-asm`, or `both` to select output variants.
+For example, `SSL_VERSIONS="3.5.10" BUILD_TYPE=normal ./build_ssl.sh`
+rebuilds only the regular OpenSSL 3 libraries.
+
+**Note:** The build outputs must be regenerated and verified before this
+version update is ready for release. The repository's Android OpenSSL test
+should also be run with the regenerated libraries.
+
 ### Build Prerequisites
 
 The build script was tested against `bash` and `zsh` on Linux and macOS.

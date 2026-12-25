@@ -20,9 +20,21 @@ if [ -z "$NDK_ROOT_PREFIX" ]; then
     fi
 fi
 
-ssl_versions=("1.1.1w" "3.1.8")
+ssl_versions=("1.1.1w" "3.5.10")
+if [[ -n "${SSL_VERSIONS:-}" ]]; then
+    read -r -a ssl_versions <<< "$SSL_VERSIONS"
+fi
+
 architectures=("arm64" "arm" "x86_64" "x86")
-build_types=('' 'no-asm')
+case "${BUILD_TYPE:-both}" in
+    both) build_types=("" "no-asm") ;;
+    normal) build_types=("") ;;
+    no-asm) build_types=("no-asm") ;;
+    *)
+        echo "Unsupported BUILD_TYPE '${BUILD_TYPE}'. Use normal, no-asm, or both." >&2
+        exit 1
+        ;;
+esac
 
 SCRIPT_PARENT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
@@ -74,10 +86,19 @@ get_ssl_ndk_version() {
         echo "21.4.7075529"
         ;;
     3.*)
-        echo "25.2.9519653"
+        echo "30.0.16248370"
         ;;
     *)
         echo $1
+        ;;
+    esac
+}
+
+get_ssl_sha256() {
+    # Verify the pinned OpenSSL 3.5.10 source archive.
+    case $1 in
+    3.5.10)
+        echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
         ;;
     esac
 }
@@ -88,9 +109,15 @@ download_ssl_version() {
 
     ssl_filename="openssl-$ssl_version.tar.gz"
     echo "Downloading OpenSSL $ssl_filename"
-    if [ ! -f "$ssl_filename" ]; then
+    if [ ! -f "$download_dir/$ssl_filename" ]; then
         curl -sfL -o "$download_dir/$ssl_filename" "https://www.openssl.org/source/$ssl_filename" \
             || (echo "Downloading sources failed!"; exit 1)
+    fi
+
+    expected_sha256="$(get_ssl_sha256 "$ssl_version")"
+    if [ -n "$expected_sha256" ]; then
+        printf '%s  %s\n' "$expected_sha256" "$download_dir/$ssl_filename" | shasum -a 256 -c - \
+            || (echo "OpenSSL source checksum verification failed!"; exit 1)
     fi
 }
 
@@ -144,7 +171,13 @@ configure_ssl() {
     # behavior. The following code is a workaround that patches OpenSSL
     # source code to set the shlib_variant, and then disables the
     # versioning behavior in the relevant Perl script.
-    patch < "$patch_file"
+    if [[ ! -f Configurations/15-android.conf || ! -f util/mkdef.pl ]]; then
+        echo "Unexpected OpenSSL source layout in $(pwd)" >&2
+        find . -maxdepth 4 -type f -name "15-android.conf" -print -o -type f -name "mkdef.pl" -print >&2
+        exit 1
+    fi
+
+    patch --batch --forward -p0 < "$patch_file"
 
     echo "Configuring OpenSSL $ssl_version for ABI $arch with NDK $ndk"
     config_params=()
@@ -211,6 +244,7 @@ for build_type in "${build_types[@]}"; do
 
         download_ssl_version $ssl_version $BUILD_DIR
 
+        headers_copied=0
         for arch in "${architectures[@]}"; do
             qt_arch=$(get_qt_arch $arch)
 
@@ -230,13 +264,17 @@ for build_type in "${build_types[@]}"; do
             strip_libs
             copy_build_artefacts ${output_dir}
 
-            # Copy the include dir only once since since it's the same for all abis
-            if [ ! -d "$output_dir/../include" ]; then
+            # Refresh headers from this OpenSSL source release. The repository
+            # already contains an include directory, so checking only for its
+            # existence would leave stale headers after a version upgrade.
+            if [[ "$headers_copied" -eq 0 ]]; then
+                rm -rf "$output_dir/../include"
                 cp -a include "$output_dir/../" || exit 1
 
-                # Clean include folder
-                find "$output_dir/../" -name "*.in" -delete
-                find "$output_dir/../" -name "*.def" -delete
+                # Clean generated template and definition files.
+                find "$output_dir/../include" -name "*.in" -delete
+                find "$output_dir/../include" -name "*.def" -delete
+                headers_copied=1
             fi
 
             popd
