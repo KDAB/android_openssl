@@ -95,7 +95,7 @@ jobs:
 
               if [[ "$abi" == arm64-v8a || "$abi" == x86_64 ]]; then
                 for file in libcrypto_3.so libssl_3.so; do
-                  readelf -l "$dir/$file" | awk '$1 == "LOAD" && $NF != "0x4000" { bad=1 } END { exit bad }'
+                  readelf -lW "$dir/$file" | awk '$1 == "LOAD" && $NF != "0x4000" { print "Unexpected LOAD alignment in " FILENAME ": " $0 > "/dev/stderr"; bad=1 } END { exit bad }'
                 done
               fi
             done
